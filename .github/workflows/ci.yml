@@ -27,3 +27,38 @@ jobs:
         run: uv run pytest --cov=src tests/
       - name: Lint
         run: uv run flake8 src/ tests/
+
+  release-checksum:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Build release archive checksum
+        run: python scripts/build_release_archive.py --output-dir dist/release
+      - name: Upload release checksum
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-checksum-${{ matrix.os }}
+          path: dist/release/SHA256SUMS
+
+  compare-release-checksums:
+    runs-on: ubuntu-latest
+    needs: release-checksum
+
+    steps:
+      - name: Download release checksums
+        uses: actions/download-artifact@v4
+        with:
+          path: release-checksums
+      - name: Compare runner checksums
+        run: |
+          diff -u \
+            release-checksums/release-checksum-ubuntu-latest/SHA256SUMS \
+            release-checksums/release-checksum-windows-latest/SHA256SUMS
